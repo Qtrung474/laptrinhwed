@@ -1,0 +1,19 @@
+# Temporary & local runtime files
+__pycache__/
+*.pyc
+*.sqlite3
+demo_preview.sqlite3
+demo_cv_preview.sqlite3
+
+# Large submission archives & raw screen recordings
+*.zip
+*.rar
+*.mp4
+video demo/
+_video_captures/
+
+# Office temporary lock files & OS junk
+~$*.docx
+~$*.xlsx
+.DS_Store
+Thumbs.db
