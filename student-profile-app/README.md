@@ -15,7 +15,7 @@
 ## Hướng dẫn cài đặt trên XAMPP / Laragon
 
 1. Sao chép thư mục `student-profile-app` vào `C:\xampp\htdocs\student-profile-app` (hoặc `C:\laragon\www\`).
-2. Khởi động **Apache** và **MySQL**, mở `http://localhost/phpmyadmin` và **Import** tệp `database.sql` (tự động tạo CSDL `cv_management_db`, bảng `users`, bảng `candidates` và 24 hồ sơ ứng viên mẫu).
+2. Khởi động **Apache** và **MySQL**, mở `http://localhost/phpmyadmin` và **Import** tệp `database.sql` (tự động tạo CSDL `cv_management_db`, bảng `users`, bảng `candidates` và 100 hồ sơ ứng viên mẫu).
 3. Truy cập:
    - **Trang người dùng (Tra cứu CV & Tìm kiếm theo kỹ năng):** `http://localhost/student-profile-app/`
    - **Trang quản trị HR Admin:** `http://localhost/student-profile-app/admin/login.php`

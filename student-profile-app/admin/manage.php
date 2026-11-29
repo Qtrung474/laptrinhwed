@@ -22,7 +22,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'delet
                 $delStmt->bind_param("i", $deleteId);
                 if ($delStmt->execute()) {
                     $oldAvatar = basename((string)$target['avatar']);
-                    if ($oldAvatar !== '' && $oldAvatar !== 'default-avatar.png' && !preg_match('/^sv([1-9]|1[0-9]|2[0-4])\.png$/', $oldAvatar)) {
+                    if ($oldAvatar !== '' && $oldAvatar !== 'default-avatar.png' && !preg_match('/^sv([1-9]|[1-9][0-9]|100)\.png$/', $oldAvatar)) {
                         $oldPath = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . $oldAvatar;
                         if (is_file($oldPath)) {
                             @unlink($oldPath);
