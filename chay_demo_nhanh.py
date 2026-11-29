@@ -204,8 +204,10 @@ class DemoHandler(BaseHTTPRequestHandler):
     def get_db(self):
         if not os.path.isfile(DB_PATH) or os.path.getsize(DB_PATH) == 0:
             init_db()
-        c = sqlite3.connect(DB_PATH)
+        c = sqlite3.connect(DB_PATH, timeout=15.0)
         c.row_factory = sqlite3.Row
+        c.execute("PRAGMA journal_mode=WAL")
+        c.execute("PRAGMA busy_timeout=15000")
         return c
 
     def get_admin(self, qs=None):
@@ -351,41 +353,74 @@ class DemoHandler(BaseHTTPRequestHandler):
             gender = fields.get("gender", "Nam")
             dob = fields.get("dob", "")
             position = (fields.get("position", "") or "").strip()
-            department = fields.get("department", "Phát triển Phần mềm")
-            exp_years = float(fields.get("exp_years", "2.0") or 2.0)
-            level_name = fields.get("level_name", "Junior")
-            education = (fields.get("education", "") or "").strip()
+            department = (fields.get("department", "Phát triển Phần mềm") or "Phát triển Phần mềm").strip()
+            exp_raw = (fields.get("exp_years", "2.0") or "2.0").strip().replace(",", ".")
+            try:
+                exp_years = round(float(exp_raw), 1)
+            except ValueError:
+                exp_years = 2.0
+            level_name = (fields.get("level_name", "Junior") or "Junior").strip()
+            education = (fields.get("education", "") or "").strip() or "Kỹ sư CNTT - Học viện Công nghệ Bưu chính Viễn thông (PTIT)"
             email_addr = (fields.get("email", "") or "").strip()
             phone = (fields.get("phone", "") or "").strip()
-            address = (fields.get("address", "") or "").strip()
+            address = (fields.get("address", "") or "").strip() or "Hà Nội"
             skills = (fields.get("skills", "") or "").strip()
             exp_detail = (fields.get("experience_detail", "") or "").strip()
             bio = (fields.get("bio", "") or "").strip()
 
+            form_state = {
+                "candidate_code": code, "fullname": fullname, "gender": gender, "dob": dob,
+                "position": position, "department": department, "exp_years": str(exp_years),
+                "level_name": level_name, "education": education, "email": email_addr,
+                "phone": phone, "address": address, "avatar": "default-avatar.png",
+                "skills": skills, "experience_detail": exp_detail, "bio": bio,
+            }
+
             conn = self.get_db()
-            existing = conn.execute("SELECT avatar FROM candidates WHERE id = ?", (edit_id,)).fetchone() if edit_id else None
-            avatar_name = existing["avatar"] if existing else "default-avatar.png"
+            try:
+                existing = conn.execute("SELECT avatar FROM candidates WHERE id = ?", (edit_id,)).fetchone() if edit_id else None
+                avatar_name = existing["avatar"] if existing else "default-avatar.png"
+                form_state["avatar"] = avatar_name
 
-            if uploaded_file and uploaded_file[0] and uploaded_file[1]:
-                ext = os.path.splitext(uploaded_file[0])[1].lower() or ".png"
-                if ext in (".png", ".jpg", ".jpeg", ".webp", ".gif"):
-                    avatar_name = f"cv_{int(time.time())}{ext}"
-                    with open(os.path.join(APP_DIR, "uploads", avatar_name), "wb") as out:
-                        out.write(uploaded_file[1])
+                # Kiểm tra trùng mã hồ sơ ứng viên trước khi lưu
+                dup = conn.execute("SELECT id, fullname FROM candidates WHERE candidate_code = ? AND id != ?", (code, edit_id)).fetchone()
+                if dup:
+                    return self.render_form(
+                        qs,
+                        error_msg=f'Mã hồ sơ "{code}" đã tồn tại (thuộc về {dup["fullname"]}). Vui lòng nhập mã hồ sơ khác!',
+                        override_data=form_state,
+                        override_edit_id=edit_id,
+                    )
 
-            if edit_id:
-                conn.execute("""
-                    UPDATE candidates SET candidate_code=?, fullname=?, gender=?, dob=?, position=?, department=?,
-                    exp_years=?, level_name=?, education=?, email=?, phone=?, address=?, avatar=?, skills=?, experience_detail=?, bio=?
-                    WHERE id=?
-                """, (code, fullname, gender, dob, position, department, exp_years, level_name, education, email_addr, phone, address, avatar_name, skills, exp_detail, bio, edit_id))
-            else:
-                conn.execute("""
-                    INSERT INTO candidates (candidate_code, fullname, gender, dob, position, department, exp_years, level_name, education, email, phone, address, avatar, skills, experience_detail, bio, facebook_url, github_url)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', '')
-                """, (code, fullname, gender, dob, position, department, exp_years, level_name, education, email_addr, phone, address, avatar_name, skills, exp_detail, bio))
-            conn.commit()
-            conn.close()
+                if uploaded_file and uploaded_file[0] and uploaded_file[1]:
+                    ext = os.path.splitext(uploaded_file[0])[1].lower() or ".png"
+                    if ext in (".png", ".jpg", ".jpeg", ".webp", ".gif"):
+                        avatar_name = f"cv_{int(time.time())}{ext}"
+                        with open(os.path.join(APP_DIR, "uploads", avatar_name), "wb") as out:
+                            out.write(uploaded_file[1])
+
+                if edit_id:
+                    conn.execute("""
+                        UPDATE candidates SET candidate_code=?, fullname=?, gender=?, dob=?, position=?, department=?,
+                        exp_years=?, level_name=?, education=?, email=?, phone=?, address=?, avatar=?, skills=?, experience_detail=?, bio=?
+                        WHERE id=?
+                    """, (code, fullname, gender, dob, position, department, exp_years, level_name, education, email_addr, phone, address, avatar_name, skills, exp_detail, bio, edit_id))
+                else:
+                    conn.execute("""
+                        INSERT INTO candidates (candidate_code, fullname, gender, dob, position, department, exp_years, level_name, education, email, phone, address, avatar, skills, experience_detail, bio, facebook_url, github_url)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', '')
+                    """, (code, fullname, gender, dob, position, department, exp_years, level_name, education, email_addr, phone, address, avatar_name, skills, exp_detail, bio))
+                conn.commit()
+            except sqlite3.IntegrityError:
+                conn.rollback()
+                return self.render_form(
+                    qs,
+                    error_msg=f'Mã hồ sơ "{code}" đã tồn tại trong hệ thống. Vui lòng chọn mã khác!',
+                    override_data=form_state,
+                    override_edit_id=edit_id,
+                )
+            finally:
+                conn.close()
             return self.redirect("/admin/manage.php")
 
     def query_candidates(self, qs):
@@ -703,32 +738,44 @@ class DemoHandler(BaseHTTPRequestHandler):
             </div>
         </div><script src="/assets/js/validate.js"></script></body></html>""")
 
-    def render_form(self, qs):
+    def render_form(self, qs, error_msg="", override_data=None, override_edit_id=None):
         admin = self.get_admin(qs)
         if not admin:
             return self.redirect("/admin/login.php")
-        edit_id = int(qs.get("id", ["0"])[0] or 0)
-        d = {
-            "candidate_code": "CV2026-011", "fullname": "Nguyễn Minh Hoàng", "gender": "Nam", "dob": "2005-06-18",
-            "position": "Full-stack PHP & VueJS Developer", "department": "Phát triển Phần mềm", "exp_years": "3.0", "level_name": "Mid-level",
-            "education": "Kỹ sư CNTT - Học viện Công nghệ Bưu chính Viễn thông (PTIT)",
-            "email": "hoangnm.dev@ptit-tech.vn", "phone": "0912888999", "address": "Cầu Giấy, Hà Nội",
-            "avatar": "sv1.png" if qs.get("_prefill") else "default-avatar.png",
-            "skills": "PHP, MySQL, Laravel, VueJS, RESTful API, Docker",
-            "experience_detail": "3 năm phát triển hệ thống Quản trị Nhân sự và Thương mại điện tử phục vụ trên 50.000 người dùng.",
-            "bio": "Lập trình viên Full-stack nhiệt huyết, giàu kinh nghiệm tối ưu hiệu năng Web và bảo mật ứng dụng.",
-        } if qs.get("_prefill") else {
-            "candidate_code": "", "fullname": "", "gender": "Nam", "dob": "", "position": "",
-            "department": "Phát triển Phần mềm", "exp_years": "2.0", "level_name": "Junior",
-            "education": "Kỹ sư CNTT - Học viện Công nghệ Bưu chính Viễn thông (PTIT)",
-            "email": "", "phone": "", "address": "", "avatar": "default-avatar.png", "skills": "", "experience_detail": "", "bio": "",
-        }
-        if edit_id:
-            conn = self.get_db()
-            row = conn.execute("SELECT * FROM candidates WHERE id = ?", (edit_id,)).fetchone()
+        edit_id = override_edit_id if override_edit_id is not None else int(qs.get("id", ["0"])[0] or 0)
+        conn = self.get_db()
+        try:
+            next_num = (conn.execute("SELECT COUNT(*) FROM candidates").fetchone()[0] or 11) + 1
+            while conn.execute("SELECT 1 FROM candidates WHERE candidate_code = ?", (f"CV2026-{next_num:03d}",)).fetchone():
+                next_num += 1
+            suggested_code = f"CV2026-{next_num:03d}"
+            row = conn.execute("SELECT * FROM candidates WHERE id = ?", (edit_id,)).fetchone() if (edit_id and not override_data) else None
+        finally:
             conn.close()
-            if row:
-                d = dict(row)
+
+        if override_data:
+            d = override_data
+        elif row:
+            d = dict(row)
+        elif qs.get("_prefill"):
+            d = {
+                "candidate_code": suggested_code, "fullname": "Nguyễn Minh Hoàng", "gender": "Nam", "dob": "2005-06-18",
+                "position": "Full-stack PHP & VueJS Developer", "department": "Phát triển Phần mềm", "exp_years": "3.0", "level_name": "Mid-level",
+                "education": "Kỹ sư CNTT - Học viện Công nghệ Bưu chính Viễn thông (PTIT)",
+                "email": "hoangnm.dev@ptit-tech.vn", "phone": "0912888999", "address": "Cầu Giấy, Hà Nội",
+                "avatar": "sv1.png",
+                "skills": "PHP, MySQL, Laravel, VueJS, RESTful API, Docker",
+                "experience_detail": "3 năm phát triển hệ thống Quản trị Nhân sự và Thương mại điện tử phục vụ trên 50.000 người dùng.",
+                "bio": "Lập trình viên Full-stack nhiệt huyết, giàu kinh nghiệm tối ưu hiệu năng Web và bảo mật ứng dụng.",
+            }
+        else:
+            d = {
+                "candidate_code": suggested_code, "fullname": "", "gender": "Nam", "dob": "", "position": "",
+                "department": "Phát triển Phần mềm", "exp_years": "2.0", "level_name": "Junior",
+                "education": "Kỹ sư CNTT - Học viện Công nghệ Bưu chính Viễn thông (PTIT)",
+                "email": "", "phone": "", "address": "", "avatar": "default-avatar.png", "skills": "", "experience_detail": "", "bio": "",
+            }
+        err_banner = f'<div class="alert alert-error">{e(error_msg)}</div>' if error_msg else ""
         self.send_html(f"""<!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>{'Chỉnh sửa Hồ sơ Ứng viên' if edit_id else 'Thêm Ứng viên mới'} - PTIT HR Admin</title><link rel="stylesheet" href="/assets/css/admin.css"></head><body>
         <div class="admin-layout">{sidebar_html('form')}
@@ -738,6 +785,7 @@ class DemoHandler(BaseHTTPRequestHandler):
                     <a href="/admin/manage.php" class="btn-admin btn-secondary">&larr; Quay lại danh sách</a>
                 </header>
                 <main class="admin-content">
+                    {err_banner}
                     <div class="panel-card">
                         <div class="panel-header"><h3>Thông tin Hồ sơ Ứng viên &amp; Kỹ năng Chuyên môn</h3></div>
                         <form id="studentAdminForm" method="POST" action="/admin/form.php" enctype="multipart/form-data" class="form-body" novalidate>
@@ -751,7 +799,7 @@ class DemoHandler(BaseHTTPRequestHandler):
                                     <div id="err_avatar" class="field-error"></div>
                                 </div>
                                 <div class="form-fields-grid">
-                                    <div class="form-group"><label>Mã hồ sơ ứng viên <span class="req">*</span></label><input type="text" id="student_code" name="candidate_code" class="admin-input" value="{e(d['candidate_code'])}" placeholder="VD: CV2026-011"><span id="err_student_code" class="field-error"></span></div>
+                                    <div class="form-group"><label>Mã hồ sơ ứng viên <span class="req">*</span></label><input type="text" id="student_code" name="candidate_code" class="admin-input" value="{e(d['candidate_code'])}" placeholder="VD: {e(suggested_code)}"><span id="err_student_code" class="field-error"></span></div>
                                     <div class="form-group"><label>Họ và tên ứng viên <span class="req">*</span></label><input type="text" id="fullname" name="fullname" class="admin-input" value="{e(d['fullname'])}" placeholder="VD: Nguyễn Minh Hoàng"><span id="err_fullname" class="field-error"></span></div>
                                     <div class="form-group"><label>Vị trí chuyên môn <span class="req">*</span></label><input type="text" id="class_name" name="position" class="admin-input" value="{e(d['position'])}" placeholder="VD: Full-stack Web Developer"><span id="err_class_name" class="field-error"></span></div>
                                     <div class="form-group"><label>Khối / Phòng ban <span class="req">*</span></label><input type="text" name="department" class="admin-input" value="{e(d['department'])}"></div>
