@@ -1,4 +1,4 @@
- # BÁO CÁO BÀI TẬP THỰC HÀNH LẬP TRÌNH WEB (INT1434)
+# BÁO CÁO BÀI TẬP THỰC HÀNH LẬP TRÌNH WEB (INT1434)
 **HỌC VIỆN CÔNG NGHỆ BƯU CHÍNH VIỄN THÔNG (PTIT)**  
 **Đề tài:** Xây dựng Website Quản lý Hồ sơ Nhân sự & Ứng viên (CV Management)  
 **Nhóm thực hiện:** N10-N9 (Nhóm tổ 10 — Lớp `D25TXCN09-B`)  
