@@ -819,10 +819,14 @@ class DemoHandler(BaseHTTPRequestHandler):
         </div><script src="/assets/js/validate.js"></script></body></html>""")
 
 
+class ExclusiveThreadingHTTPServer(ThreadingHTTPServer):
+    allow_reuse_address = False
+
+
 if __name__ == "__main__":
     init_db()
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8080
-    server = ThreadingHTTPServer(("127.0.0.1", port), DemoHandler)
+    server = ExclusiveThreadingHTTPServer(("127.0.0.1", port), DemoHandler)
     print(f"Server demo CV Management dang chay tai: http://localhost:{port}")
     print(f"Trang Quan tri HR: http://localhost:{port}/admin/login.php (admin / admin123)")
     try:
