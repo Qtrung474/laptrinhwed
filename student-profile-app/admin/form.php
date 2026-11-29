@@ -58,7 +58,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $data['department']        = trim($_POST['department'] ?? 'Phát triển Phần mềm');
         $data['exp_years']         = trim($_POST['exp_years'] ?? '2.0');
         $data['level_name']        = trim($_POST['level_name'] ?? 'Junior');
-        $data['education']         = trim($_POST['education'] ?? '');
+        $eduSelect                 = trim($_POST['education_select'] ?? '');
+        $eduCustom                 = trim($_POST['education_custom'] ?? '');
+        if ($eduSelect === '__other__') {
+            $data['education'] = $eduCustom !== '' ? $eduCustom : 'Chưa cập nhật';
+        } elseif ($eduSelect !== '') {
+            $data['education'] = $eduSelect;
+        } else {
+            $data['education'] = trim($_POST['education'] ?? '');
+        }
         $data['email']             = trim($_POST['email'] ?? '');
         $data['phone']             = trim($_POST['phone'] ?? '');
         $data['address']           = trim($_POST['address'] ?? '');
@@ -320,8 +328,42 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             </div>
 
                             <div class="form-group">
-                                <label for="education">Trình độ học vấn</label>
-                                <input type="text" id="education" name="education" class="admin-input" value="<?php echo e($data['education']); ?>">
+                                <label for="education_select">Trường đào tạo / Học vấn <span class="req">*</span></label>
+                                <?php
+                                $universities = [
+                                    'Học viện Công nghệ Bưu chính Viễn thông (PTIT)',
+                                    'Đại học Bách khoa Hà Nội (HUST)',
+                                    'Trường Đại học Công nghệ - ĐHQGHN (UET)',
+                                    'Đại học FPT (FPT University)',
+                                    'Đại học Công nghiệp Hà Nội (HaUI)',
+                                    'Học viện Kỹ thuật Mật mã (ACT)',
+                                    'Đại học Giao thông Vận tải (UTC)',
+                                    'Đại học Kinh tế Quốc dân (NEU)',
+                                    'Đại học Công nghệ Thông tin - ĐHQG TP.HCM (UIT)',
+                                    'Đại học Bách khoa TP.HCM (HCMUT)',
+                                    'Đại học Sư phạm Kỹ thuật TP.HCM (HCMUTE)',
+                                    'Đại học Bách khoa - ĐH Đà Nẵng (DUT)',
+                                ];
+                                $curEdu = (string)$data['education'];
+                                $isCustomEdu = ($curEdu !== '' && !in_array($curEdu, $universities, true));
+                                ?>
+                                <select id="education_select" name="education_select" class="admin-select" onchange="toggleCustomSchool(this)">
+                                    <?php foreach ($universities as $uni): ?>
+                                        <option value="<?php echo e($uni); ?>" <?php echo $curEdu === $uni ? 'selected' : ''; ?>>
+                                            <?php echo e($uni); ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                    <option value="__other__" <?php echo $isCustomEdu ? 'selected' : ''; ?>>-- Trường khác (Tự nhập tên trường) --</option>
+                                </select>
+                                <input
+                                    type="text"
+                                    id="education_custom"
+                                    name="education_custom"
+                                    class="admin-input"
+                                    style="margin-top:8px;<?php echo $isCustomEdu ? '' : 'display:none;'; ?>"
+                                    value="<?php echo $isCustomEdu ? e($curEdu) : ''; ?>"
+                                    placeholder="Nhập tên trường / trình độ học vấn khác..."
+                                >
                             </div>
 
                             <div class="form-group">
@@ -354,5 +396,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 </div>
 
 <script src="../assets/js/validate.js"></script>
+<script>
+function toggleCustomSchool(sel) {
+    var box = document.getElementById('education_custom');
+    if (!box) return;
+    if (sel.value === '__other__') {
+        box.style.display = 'block';
+        box.focus();
+    } else {
+        box.style.display = 'none';
+    }
+}
+</script>
 </body>
 </html>

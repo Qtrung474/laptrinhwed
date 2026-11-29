@@ -360,7 +360,14 @@ class DemoHandler(BaseHTTPRequestHandler):
             except ValueError:
                 exp_years = 2.0
             level_name = (fields.get("level_name", "Junior") or "Junior").strip()
-            education = (fields.get("education", "") or "").strip() or "Kỹ sư CNTT - Học viện Công nghệ Bưu chính Viễn thông (PTIT)"
+            edu_sel = (fields.get("education_select", "") or "").strip()
+            edu_custom = (fields.get("education_custom", "") or "").strip()
+            if edu_sel == "__other__":
+                education = edu_custom or "Học viện Công nghệ Bưu chính Viễn thông (PTIT)"
+            elif edu_sel:
+                education = edu_sel
+            else:
+                education = (fields.get("education", "") or "").strip() or "Học viện Công nghệ Bưu chính Viễn thông (PTIT)"
             email_addr = (fields.get("email", "") or "").strip()
             phone = (fields.get("phone", "") or "").strip()
             address = (fields.get("address", "") or "").strip() or "Hà Nội"
@@ -772,9 +779,32 @@ class DemoHandler(BaseHTTPRequestHandler):
             d = {
                 "candidate_code": suggested_code, "fullname": "", "gender": "Nam", "dob": "", "position": "",
                 "department": "Phát triển Phần mềm", "exp_years": "2.0", "level_name": "Junior",
-                "education": "Kỹ sư CNTT - Học viện Công nghệ Bưu chính Viễn thông (PTIT)",
-                "email": "", "phone": "", "address": "", "avatar": "default-avatar.png", "skills": "", "experience_detail": "", "bio": "",
+                "education": "Học viện Công nghệ Bưu chính Viễn thông (PTIT)",
+                "email": "", "phone": "", "address": "Hà Nội", "avatar": "default-avatar.png", "skills": "", "experience_detail": "", "bio": "",
             }
+        universities = [
+            "Học viện Công nghệ Bưu chính Viễn thông (PTIT)",
+            "Đại học Bách khoa Hà Nội (HUST)",
+            "Trường Đại học Công nghệ - ĐHQGHN (UET)",
+            "Đại học FPT (FPT University)",
+            "Đại học Công nghiệp Hà Nội (HaUI)",
+            "Học viện Kỹ thuật Mật mã (ACT)",
+            "Đại học Giao thông Vận tải (UTC)",
+            "Đại học Kinh tế Quốc dân (NEU)",
+            "Đại học Công nghệ Thông tin - ĐHQG TP.HCM (UIT)",
+            "Đại học Bách khoa TP.HCM (HCMUT)",
+            "Đại học Sư phạm Kỹ thuật TP.HCM (HCMUTE)",
+            "Đại học Bách khoa - ĐH Đà Nẵng (DUT)",
+        ]
+        cur_edu = (d.get("education") or "").strip()
+        is_custom_edu = bool(cur_edu and cur_edu not in universities)
+        uni_opts = "".join(
+            f'<option value="{e(u)}" {"selected" if cur_edu == u else ""}>{e(u)}</option>'
+            for u in universities
+        )
+        uni_opts += f'<option value="__other__" {"selected" if is_custom_edu else ""}>-- Trường khác (Tự nhập tên trường) --</option>'
+        custom_style = "" if is_custom_edu else "display:none;"
+        custom_val = cur_edu if is_custom_edu else ""
         err_banner = f'<div class="alert alert-error">{e(error_msg)}</div>' if error_msg else ""
         self.send_html(f"""<!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>{'Chỉnh sửa Hồ sơ Ứng viên' if edit_id else 'Thêm Ứng viên mới'} - PTIT HR Admin</title><link rel="stylesheet" href="/assets/css/admin.css"></head><body>
@@ -807,6 +837,12 @@ class DemoHandler(BaseHTTPRequestHandler):
                                     <div class="form-group"><label>Cấp độ (Level)</label><input type="text" name="level_name" class="admin-input" value="{e(d['level_name'])}"></div>
                                     <div class="form-group"><label>Email liên hệ <span class="req">*</span></label><input type="email" id="email" name="email" class="admin-input" value="{e(d['email'])}"><span id="err_email" class="field-error"></span></div>
                                     <div class="form-group"><label>Số điện thoại</label><input type="text" id="phone" name="phone" class="admin-input" value="{e(d['phone'])}"><span id="err_phone" class="field-error"></span></div>
+                                    <div class="form-group">
+                                        <label for="education_select">Trường đào tạo / Học vấn <span class="req">*</span></label>
+                                        <select id="education_select" name="education_select" class="admin-select" onchange="toggleCustomSchool(this)">{uni_opts}</select>
+                                        <input type="text" id="education_custom" name="education_custom" class="admin-input" style="margin-top:8px;{custom_style}" value="{e(custom_val)}" placeholder="Nhập tên trường / trình độ học vấn khác...">
+                                    </div>
+                                    <div class="form-group"><label>Khu vực làm việc</label><input type="text" name="address" class="admin-input" value="{e(d.get('address',''))}" placeholder="VD: Cầu Giấy, Hà Nội"></div>
                                     <div class="form-group full-width"><label>Kỹ năng chuyên môn (cách nhau bởi dấu phẩy) <span class="req">*</span></label><input type="text" name="skills" class="admin-input" value="{e(d['skills'])}"></div>
                                     <div class="form-group full-width"><label>Kinh nghiệm làm việc &amp; Dự án tiêu biểu</label><textarea name="experience_detail" rows="2" class="admin-textarea">{e(d['experience_detail'])}</textarea></div>
                                 </div>
@@ -816,7 +852,15 @@ class DemoHandler(BaseHTTPRequestHandler):
                     </div>
                 </main>
             </div>
-        </div><script src="/assets/js/validate.js"></script></body></html>""")
+        </div><script src="/assets/js/validate.js"></script>
+        <script>
+        function toggleCustomSchool(sel) {{
+            var box = document.getElementById('education_custom');
+            if (!box) return;
+            if (sel.value === '__other__') {{ box.style.display = 'block'; box.focus(); }}
+            else {{ box.style.display = 'none'; }}
+        }}
+        </script></body></html>""")
 
 
 class ExclusiveThreadingHTTPServer(ThreadingHTTPServer):
